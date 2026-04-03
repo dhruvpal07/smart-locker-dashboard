@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Smart Locker Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+
+:root {
+    --bg: linear-gradient(135deg, #0f172a, #1e293b, #2563eb);
+    --card: rgba(255,255,255,0.1);
+    --text: #f1f5f9;
+    --primary: #3b82f6;
+    --success: #16a34a;
+    --danger: #dc2626;
+}
+
+body.dark {
+    --bg: linear-gradient(135deg, #000814, #001d3d, #003566);
+    --card: rgba(255,255,255,0.05);
+    --text: #f1f5f9;
+    --primary: #3b82f6;
+}
+
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    transition: 0.3s ease;
+}
+
+/* Overlay for subtle pattern */
+body::before {
+    content: '';
+    position: fixed;
+    top:0; left:0;
+    width:100%; height:100%;
+    background-image: repeating-linear-gradient(
+        45deg,
+        rgba(255,255,255,0.05),
+        rgba(255,255,255,0.05) 1px,
+        transparent 1px,
+        transparent 20px
+    );
+    z-index: -1;
+}
+
+/* Header */
+.header {
+    background: var(--card);
+    padding: 15px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    backdrop-filter: blur(5px);
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 22px;
+}
+
+.toggle-btn {
+    padding: 8px 15px;
+    border-radius: 20px;
+    border: none;
+    cursor: pointer;
+    background: var(--primary);
+    color: white;
+}
+
+/* Dashboard */
+.dashboard {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: calc(100vh - 70px);
+    padding: 20px;
+}
+
+.card {
+    background: var(--card);
+    padding: 40px;
+    border-radius: 20px;
+    width: 420px;
+    max-width: 100%;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.25);
+    text-align: center;
+    animation: fadeIn 0.8s ease-in-out;
+    backdrop-filter: blur(8px);
+}
+
+/* Status Indicator */
+.status {
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 30px;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+.locked {
+    background: var(--danger);
+    color: white;
+}
+
+.unlocked {
+    background: var(--success);
+    color: white;
+}
+
+/* OTP Display */
+#otpDisplay {
+    font-size: 50px;
+    margin: 30px 0;
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+}
+
+.otp-digit {
+    display: inline-block;
+    width: 60px;
+    height: 80px;
+    overflow: hidden;
+    position: relative;
+    border-radius: 15px;
+    background: rgba(255,255,255,0.05);
+    color: var(--text);
+    border: 2px solid var(--primary);
+    box-shadow: 0 0 15px rgba(255,255,255,0.2) inset;
+    font-weight: bold;
+    font-size: 50px;
+}
+
+/* Digit scrolling text */
+.otp-digit span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    text-align: center;
+}
+
+/* Button */
+button.generate {
+    padding: 14px 30px;
+    border-radius: 30px;
+    border: none;
+    cursor: pointer;
+    font-size: 16px;
+    background: var(--primary);
+    color: white;
+    transition: 0.3s ease;
+}
+
+button.generate:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Mobile Responsive */
+@media (max-width: 480px) {
+    .card {
+        padding: 25px;
+    }
+
+    #otpDisplay {
+        font-size: 36px;
+        gap: 8px;
+    }
+
+    .otp-digit {
+        width: 45px;
+        height: 60px;
+        font-size: 36px;
+    }
+
+    .header h1 {
+        font-size: 18px;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h1>🔐 Smart Locker Control Panel</h1>
+    <button class="toggle-btn" onclick="toggleMode()">🌙 Toggle Mode</button>
+</div>
+
+<div class="dashboard">
+    <div class="card">
+
+        <div id="lockerStatus" class="status locked">
+            🔒 Locker Status: LOCKED
+        </div>
+
+        <div id="otpDisplay">
+            <div class="otp-digit"><span>0</span></div>
+            <div class="otp-digit"><span>0</span></div>
+            <div class="otp-digit"><span>0</span></div>
+            <div class="otp-digit"><span>0</span></div>
+        </div>
+
+        <button class="generate" onclick="generateOTP()">
+            Generate Secure OTP
+        </button>
+
+    </div>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getDatabase, ref, update, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyD4jD5Z-Iiq-S53MkU43a6pXKvu2L-Azgo",
+  authDomain: "smart-locker-project-e8a43.firebaseapp.com",
+  databaseURL: "https://smart-locker-project-e8a43-default-rtdb.firebaseio.com",
+  projectId: "smart-locker-project-e8a43"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const lockerRef = ref(db, "Locker_101");
+
+// Realtime Locker Status Listener
+onValue(lockerRef, (snapshot) => {
+    const data = snapshot.val();
+    if (!data) return;
+
+    const statusElement = document.getElementById("lockerStatus");
+
+    if (data.lockerStatus === "unlocked") {
+        statusElement.classList.remove("locked");
+        statusElement.classList.add("unlocked");
+        statusElement.innerText = "🔓 Locker Status: UNLOCKED";
+
+        update(lockerRef, {
+            otpStatus: "deactive",
+            currentOTP: "----"
+        });
+
+        displayOTP("0000"); // reset
+    } else {
+        statusElement.classList.remove("unlocked");
+        statusElement.classList.add("locked");
+        statusElement.innerText = "🔒 Locker Status: LOCKED";
+    }
+});
+
+// Dark / Light Mode
+window.toggleMode = function() {
+    document.body.classList.toggle("dark");
+}
+
+// OTP with longer scroll effect
+window.generateOTP = function() {
+    let otp = Math.floor(1000 + Math.random() * 9000).toString();
+
+    const digits = document.querySelectorAll(".otp-digit span");
+
+    digits.forEach((digitSpan, index) => {
+        let current = 0;
+        const target = parseInt(otp[index]);
+        let totalCycles = 40 + index * 10; // scroll longer
+        let count = 0;
+
+        const interval = setInterval(() => {
+            digitSpan.innerText = current;
+            current = (current + 1) % 10;
+            count++;
+
+            if (count >= totalCycles) {
+                digitSpan.innerText = target;
+                clearInterval(interval);
+            }
+        }, 50 + index * 20);
+    });
+
+    // Update Firebase
+    update(lockerRef, {
+        currentOTP: otp,
+        otpStatus: "active"
+    });
+}
+
+// Display OTP instantly
+function displayOTP(value) {
+    const digits = document.querySelectorAll(".otp-digit span");
+    value.split("").forEach((num, idx) => {
+        digits[idx].innerText = num;
+    });
+}
+
+</script>
+
+</body>
+</html>
